@@ -1,12 +1,13 @@
 import json
 from pathlib import Path
 
+import evaluate
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from copilot import answer
-from copilot.api import create_app
+from copilot.api import create_app, vectors
 from copilot.index import Index, fuse, read
 from copilot.model import ModelError, Ollama
 
@@ -216,3 +217,63 @@ def test_questions_have_limits(web):
         for q in ("", "  ", "x" * 501):
             assert c.post("/api/ask", json={"question": q}).status_code == 422
         assert "script-src 'self'" in c.get("/api/insights").headers["content-security-policy"]
+
+
+def test_a_failed_model_is_no_gap_and_praise_is_no_complaint(web):
+    with web(Fake(ModelError("the model didn't answer (ReadTimeout)"))) as c:
+        r = c.post("/api/ask", json={"question": "At what pressure does the pump start?"}).json()
+        assert r["outcome"] == "failed"
+        i = c.get("/api/insights").json()
+        assert i["gaps"] == [] and i["totals"][0]["failed"] == 1 and i["reasons"][0]["n"] == 1
+    with web(Fake(reply())) as c:
+        r = c.post("/api/ask", json={"question": "At what pressure does the pump start?"}).json()
+        c.post(f"/api/questions/{r['id']}/vote", json={"vote": 1})
+        assert c.get("/api/insights").json()["pages"] == []
+
+
+# --- searching by meaning, and the numbers that people will read ----------------------
+
+
+def test_the_hybrid_search_also_uses_the_meaning_and_gives_five(corpus):
+    for i in range(9):
+        (corpus / f"note{i}.md").write_text(f"# Note {i}\n\nThe pump is blue, see number {i}.\n")
+    for i in range(answer.POOL):  # so many that the search by meaning finds nothing else
+        (corpus / f"gauge{i:02d}.md").write_text("# Gauge\n\nbar bar bar\n")
+    passages, _ = read(corpus)
+
+    class Bar(Fake):
+        def embed(self, texts, kind):
+            return super().embed(["bar" if kind == "query" else t for t in texts], kind)
+
+    index = Index(passages, Bar().embed([p.text for p in passages], "document"))
+    found = answer.retrieve(index, Bar(), "Which pump is blue?", "hybrid")
+    assert len(found) == answer.TOP
+    assert {p[:4] for p in found} == {"note", "gaug"}
+    assert not any(p.startswith("gauge") for p in index.bm25("Which pump is blue?", 20))
+
+
+def test_vectors_are_made_again_when_a_document_changes(corpus, tmp_path):
+    before = vectors(read(corpus)[0], Fake(), tmp_path / "v")
+    (corpus / "fan.md").write_text("# Fan\n\nThe pump and the oil.\n")
+    after = vectors(read(corpus)[0], Fake(), tmp_path / "v")
+    assert not np.array_equal(before, after)
+    assert np.array_equal(after, vectors(read(corpus)[0], Fake(embeds=False), tmp_path / "v"))
+
+
+@pytest.mark.parametrize("q, outcome, text, cited, passages, kind, found", [
+    ("pump", "answered", "At 40 bar.", "pump.md#1", ["pump.md#1"], "right answer", True),
+    ("pump", "answered", "At 60 bar.", "pump.md#1", ["pump.md#1"], "wrong", True),
+    ("pump", "answered", "At 40 bar.", "fan.md#1", ["fan.md#1", "pump.md#1"], "unsupported", True),
+    ("pump", "answered", "At 40 bar.", "pump.md#2", ["pump.md#2"], "right answer", False),
+    ("pump", "unknown", "", None, ["fan.md#1"], "missing", False),
+    ("pump", "failed", "", None, [], "failed", False),
+    (None, "unknown", "", None, ["fan.md#1"], "right refusal", False),
+    (None, "answered", "Blue.", "fan.md#1", ["fan.md#1"], "unsupported", False),
+])  # fmt: skip
+def test_grading(corpus, q, outcome, text, cited, passages, kind, found):
+    index = Index(read(corpus)[0])
+    question = {"source": "pump.md", "passage": "starts at 40 bar", "key": r"\b40\b"}
+    if q is None:
+        question = {"source": None, "passage": None, "key": None}
+    r = answer.Result(outcome, text, passages, cited)
+    assert evaluate.grade(question, r, index) == {"kind": kind, "found": found}
