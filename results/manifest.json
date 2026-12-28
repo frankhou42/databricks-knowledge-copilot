@@ -1,0 +1,18 @@
+{
+  "started": "2026-12-28T08:09:17+00:00",
+  "split": "heldout",
+  "questions": 48,
+  "passages": 1535,
+  "broken": [],
+  "commit": "27bb932f576b61e0b6f95405f448f74c53d0c587",
+  "uncommitted_changes": false,
+  "command": "python scripts/evaluate.py --out results",
+  "models": {
+    "gemma3:4b": "a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a",
+    "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+  },
+  "ollama": "0.40.21",
+  "machine": "Darwin arm64",
+  "python": "3.13.5",
+  "finished": "2026-12-28T08:20:55+00:00"
+}
