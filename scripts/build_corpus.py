@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Turns pages and issues of the Zephyr project into plain text files in corpus/.
 
     uv run python scripts/build_corpus.py DOCS_FOLDER ISSUES_JSONL
@@ -38,7 +39,12 @@ def plain(rst: str) -> str:
         if RULE.match(line) and i + 2 < len(lines) and RULE.match(lines[i + 2]) and after.strip():
             i += 1  # a rule above the heading too
             continue
-        if line.strip() and not line[0].isspace() and RULE.match(after) and len(after) >= len(line) - 1:
+        if (
+            line.strip()
+            and not line[0].isspace()
+            and RULE.match(after)
+            and len(after) >= len(line) - 1
+        ):
             mark = after[0]
             if mark not in levels:
                 levels.append(mark)
@@ -52,7 +58,9 @@ def plain(rst: str) -> str:
             indent, name, rest = len(m[1]), m[2], m[3]
             i += 1
             body = []
-            while i < len(lines) and (not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent):
+            while i < len(lines) and (
+                not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent
+            ):
                 body.append(lines[i])
                 i += 1
             if name in DROP:
@@ -66,7 +74,10 @@ def plain(rst: str) -> str:
             continue
         if line.startswith(".. "):  # a comment
             i += 1
-            while i < len(lines) and (lines[i].startswith("   ") or (not lines[i].strip() and i + 1 < len(lines) and lines[i + 1].startswith("   "))):
+            while i < len(lines) and (
+                lines[i].startswith("   ")
+                or (not lines[i].strip() and i + 1 < len(lines) and lines[i + 1].startswith("   "))
+            ):
                 i += 1
             continue
         if not RULE.match(line):
@@ -77,11 +88,14 @@ def plain(rst: str) -> str:
 
 def issue(x: dict) -> str:
     """Issues are written by people, so names and addresses are taken out."""
+
     def clean(text):
         text = re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
         text = re.sub(r"(?<![\w.])@[\w-]+", "someone", text)
         # Links to profiles and forks name people too. The project's own links stay.
-        text = re.sub(r"(github(?:usercontent)?\.com/)(?!zephyrproject-rtos)[\w-]+", r"\1someone", text)
+        text = re.sub(
+            r"(github(?:usercontent)?\.com/)(?!zephyrproject-rtos)[\w-]+", r"\1someone", text
+        )
         text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "[address]", text)
         text = re.sub(r"!\[[^\]]*\]\([^)]*\)|<img[^>]*>", "", text)
         text = re.sub(r"/(?:home|Users)/[\w.-]+", "/home/user", text)

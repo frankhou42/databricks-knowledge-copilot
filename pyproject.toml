@@ -1,10 +1,10 @@
 [project]
-name = "account-context-agent"
+name = "eng-knowledge-copilot"
 version = "0.1.0"
-description = "Writes sourced account briefs from messages and updates the CRM only after a person approves"
+description = "Answers engineering questions from documentation, with checked citations, and says when it doesn't know"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115", "httpx>=0.28", "psycopg[binary,pool]>=3.2", "uvicorn>=0.32"]
+dependencies = ["fastapi>=0.115", "httpx>=0.28", "numpy>=2.1", "uvicorn>=0.32"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
@@ -14,7 +14,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/accounts"]
+packages = ["src/copilot"]
 
 [tool.ruff]
 line-length = 100
