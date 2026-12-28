@@ -59,3 +59,4 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); padding: 12px; border-radius: 6px; }
 code { overflow-wrap: anywhere; font-size: 0.85rem; }
 @media (max-width: 760px) { main { padding: 16px; } }
+.wide + h2, p + h2 { margin-top: 2rem; }
