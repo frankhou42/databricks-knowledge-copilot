@@ -85,11 +85,18 @@ class Index:
         self.passages = passages
         self.by_id = {p.id: p for p in passages}
         self.vectors = vectors
+        self.words = {w for p in passages for w in re.findall(r"\w+", f"{p.title} {p.text}".lower())}
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.db.execute("CREATE VIRTUAL TABLE p USING fts5(id UNINDEXED, title, text,"
                         " tokenize = \"porter unicode61 tokenchars '_'\")")  # fmt: skip
         self.db.executemany("INSERT INTO p VALUES (?, ?, ?)",
                             [(p.id, p.title, p.text) for p in passages])  # fmt: skip
+
+    def never_mentioned(self, question: str) -> list[str]:
+        """Names in the question (words with a capital letter, except the first word) that no
+        document has. An answer about them can't come from here."""
+        names = [w for w in re.findall(r"\w+", question)[1:] if len(w) > 1 and w != w.lower()]
+        return [w for w in names if not {w.lower(), w.lower().rstrip("s")} & self.words]
 
     def bm25(self, question: str, n: int) -> list[str]:
         words = [w for w in re.findall(r"\w+", question.lower()) if w not in COMMON]

@@ -9,26 +9,41 @@ from .model import ModelError
 
 TOP = 5  # passages that the model reads
 POOL = 20  # candidates from each search
-TEXT = {"type": "string"}
+TEXT = {"type": "string", "maxLength": 600}
+SHORT = {"type": "string", "maxLength": 150}
 
+# The fields come in this order on purpose. A small model that first has to say whether it found
+# an answer says no before it has looked.
 ANSWER = {
     "type": "object",
-    "properties": {
-        "found": {"type": "boolean"},
-        "source": {"type": "integer"},
-        "quote": TEXT,
-        "answer": TEXT,
-    },
-    "required": ["found", "source", "quote", "answer"],
+    "properties": {"source": {"type": "integer"}, "quote": TEXT, "answer": TEXT},
+    "required": ["source", "quote", "answer"],
 }
-ANSWER_SYSTEM = """You answer questions of engineers. Use only the numbered passages.
+ANSWER_SYSTEM = """You answer questions of engineers from numbered passages.
 
-- found: true only if a passage states the answer. A passage about the same topic isn't enough.
-- source: the number of the passage that states it, or 0.
-- quote: the sentence or line in that passage that states it, copied exactly. Empty if not found.
-- answer: the answer in one or two sentences, from the quote. Empty if not found.
+First find the sentence that answers the question, then answer from that sentence alone.
+- source: the number of the passage that holds the sentence
+- quote: the sentence or line, copied exactly from the passage
+- answer: a direct answer to the question in one sentence, with the exact names and numbers of
+  the quote
 
-If the passages don't state the answer, found is false. Never answer from your own knowledge.
+If no passage answers the question: source is 0, quote and answer are empty. Never answer from
+your own knowledge. Answer with JSON."""
+
+CHECK = {
+    "type": "object",
+    "properties": {"wanted": SHORT, "given": SHORT, "answers": {"type": "boolean"}},
+    "required": ["wanted", "given", "answers"],
+}
+CHECK_SYSTEM = """You check answers strictly. You get a question, a passage from a document, and an
+answer that somebody wrote from it.
+- wanted: what a complete answer must contain, in a few words. Name the kind of thing, such as a
+  number of volts, a function name, a yes or no, a reason, and every condition in the question
+- given: the words of the passage that are exactly that, or "nothing"
+- answers: true only if the passage gives what is wanted and the answer says the same. False if the
+  passage is about the same topic but gives something else, or leaves out a condition.
+Examples of false: the question asks how many, and no number is given; the question asks about one
+language, product or version, and the passage doesn't name it.
 Answer with JSON."""
 
 RANK = {
@@ -82,11 +97,22 @@ def flat(text: str) -> str:
     return " ".join(text.split()).strip(" .…").casefold()
 
 
+def holds(p: Passage, quote: str) -> bool:
+    """Is the quote in the passage? Sentences may be left out between two quoted ones."""
+    text = flat(p.text)
+    parts = [flat(x) for x in re.split(r"(?<=[.!?])\s+|\n+|…|\.\.\.", quote)]
+    return flat(quote) in text or all(x in text for x in parts)
+
+
 def ask(index: Index, model, question: str, how: str = "hybrid") -> Result:
     start = time.monotonic()
     found: list[str] = []
     seconds: dict = {}
     try:
+        if strange := index.never_mentioned(question):
+            told = f"I don't know. The documents never mention “{strange[0]}”."
+            return Result("unknown", told, [], reason="a name in the question is in no document",
+                          seconds={"search": 0.0, "total": 0.0})  # fmt: skip
         found = retrieve(index, model, question, how)
         seconds["search"] = round(time.monotonic() - start, 3)
         if not found:
@@ -110,7 +136,7 @@ def read(index: Index, model, question: str, found: list[str]) -> Result:
     def unknown(reason):
         return Result("unknown", DONT_KNOW, found, reason=reason)
 
-    if out.get("found") is not True:
+    if source == 0 or answer == "":
         return unknown("the model found no answer in the passages")
     if not isinstance(answer, str) or not answer.strip():
         return unknown("the model gave no answer")
@@ -118,7 +144,11 @@ def read(index: Index, model, question: str, found: list[str]) -> Result:
         return unknown("the model cited a passage that wasn't retrieved")
     if not isinstance(quote, str) or len(flat(quote)) < 8:
         return unknown("the model gave no quote")
-    cited = next((p for p in [shown[source - 1], *shown] if flat(quote) in flat(p.text)), None)
+    cited = next((p for p in [shown[source - 1], *shown] if holds(p, quote)), None)
     if cited is None:
         return unknown("the quote is not in the passages")
+    verdict = model.ask(CHECK_SYSTEM, f"Question: {question}\n\nPassage: {cited.title}\n"
+                        f"{cited.text}\n\nAnswer: {answer}", CHECK, 200)  # fmt: skip
+    if verdict.get("answers") is not True:
+        return unknown("the check found that the passage doesn't answer the question")
     return Result("answered", answer.strip(), found, cited.id, quote.strip())

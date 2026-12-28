@@ -32,8 +32,9 @@ class Fake:
 
     embedder = "fake"
 
-    def __init__(self, reply=None, embeds=True):
+    def __init__(self, reply=None, embeds=True, verdict=True):
         self.reply, self.embeds, self.calls, self.seen = reply, embeds, [], ""
+        self.verdict = verdict  # what the second look says
 
     def embed(self, texts, kind):
         if not self.embeds:
@@ -43,14 +44,20 @@ class Fake:
         return v / np.linalg.norm(v, axis=1, keepdims=True)
 
     def ask(self, system, user, schema, limit=0):
+        if "answers" in schema["properties"]:
+            self.checked = user
+            return {"answers": self.verdict}
         self.seen = user
         if isinstance(self.reply, Exception):
             raise self.reply
         return self.reply
 
 
-def reply(source=1, quote="The pump starts at 40 bar.", text="At 40 bar.", found=True):
-    return {"found": found, "source": source, "quote": quote, "answer": text}
+def reply(source=1, quote="The pump starts at 40 bar.", text="At 40 bar."):
+    return {"source": source, "quote": quote, "answer": text}
+
+
+NOTHING = reply(0, "", "")
 
 
 def ask(corpus, model, question="At what pressure does the pump start?", how="hybrid"):
@@ -70,17 +77,17 @@ def test_a_known_question_gives_the_answer_with_its_source(corpus, how):
 
 
 @pytest.mark.parametrize("bad, why", [
-    (reply(found=False), "found no answer"),
+    (NOTHING, "found no answer"),
+    (reply(source=0), "found no answer"),
     (reply(source=9), "wasn't retrieved"),
-    (reply(source=0), "wasn't retrieved"),
+    (reply(source=-1), "wasn't retrieved"),
     (reply(source="1"), "wasn't retrieved"),
     (reply(source=True), "wasn't retrieved"),
     (reply(quote="The pump starts at 60 bar."), "not in the passages"),
     (reply(quote="bar"), "no quote"),
     (reply(quote=None), "no quote"),
     (reply(text="  "), "no answer"),
-    ({}, "found no answer"),
-    ({"found": "yes"}, "found no answer"),
+    ({}, "no answer"),
 ])  # fmt: skip
 def test_an_answer_without_support_becomes_i_dont_know(corpus, bad, why):
     r = ask(corpus, Fake(bad))
@@ -88,14 +95,50 @@ def test_an_answer_without_support_becomes_i_dont_know(corpus, bad, why):
     assert why in r.reason
 
 
+@pytest.mark.parametrize("verdict", [False, None, "true", 1])
+def test_a_true_quote_that_doesnt_answer_the_question_is_not_an_answer(corpus, verdict):
+    model = Fake(reply(), verdict=verdict)
+    r = ask(corpus, model)
+    assert (r.outcome, r.answer, r.cited) == ("unknown", answer.DONT_KNOW, None)
+    assert "the check" in r.reason
+    assert "At 40 bar." in model.checked and "The pump starts at 40 bar." in model.checked
+
+
 def test_a_wrong_number_with_a_true_quote_cites_the_real_passage(corpus):
     r = ask(corpus, Fake(reply(source=2)))
     assert r.cited == "pump.md#1"
 
 
+def test_a_name_that_is_only_in_a_heading_is_mentioned(corpus):
+    (corpus / "sap.md").write_text("# SAP\n\nIt reads the pressure every minute.\n")
+    index = Index(read(corpus)[0])
+    assert index.never_mentioned("Does the pump use SAP or ERP?") == ["ERP"]
+
+
+def test_a_quote_may_leave_out_sentences_but_not_change_them(corpus):
+    (corpus / "pump.md").write_text("# Pump\n\nIt starts at 40 bar. It is blue. It stops at 9 bar.\n")
+    for quote, outcome in (
+        ("It starts at 40 bar. It stops at 9 bar.", "answered"),
+        ("It starts at 40 bar … It stops at 9 bar.", "answered"),
+        ("It starts at 40 bar. It stops at 8 bar.", "unknown"),
+        ("It starts at 9 bar.", "unknown"),
+        ("... ... ...", "unknown"),
+    ):
+        assert ask(corpus, Fake(reply(quote=quote))).outcome == outcome, quote
+
+
+def test_a_name_that_no_document_has_is_told_without_asking_the_model(corpus):
+    model = Fake(AssertionError("must not be asked"))
+    r = ask(corpus, model, "How does the pump talk to SAP?")
+    assert (r.outcome, r.answer) == ("unknown", "I don't know. The documents never mention “SAP”.")
+    # Names that are there in another spelling, the first word, and "I" are no reason to refuse.
+    for q in ("Should I oil the FAN?", "Pressure of all Pumps?", "PUMP pressure?"):
+        assert ask(corpus, Fake(reply()), q).outcome == "answered", q
+
+
 def test_nothing_found_asks_no_model(corpus):
     model = Fake(AssertionError("must not be asked"))
-    r = ask(corpus, model, "Wo ist der Bahnhof?", how="bm25")
+    r = ask(corpus, model, "Where is the station?", how="bm25")
     assert (r.outcome, r.passages) == ("unknown", [])
 
 
@@ -117,9 +160,11 @@ def test_a_real_timeout(monkeypatch):
 def test_the_reranker_can_only_choose_what_was_found(corpus):
     class Ranker(Fake):
         def ask(self, system, user, schema, limit=0):
-            return {"best": [99, 0, "2", True, 2, 2]} if "best" in schema["properties"] else reply()
+            if "best" in schema["properties"]:
+                return {"best": [99, 0, "2", True, 2, 2]}
+            return super().ask(system, user, schema)
 
-    r = ask(corpus, Ranker(), how="rerank")
+    r = ask(corpus, Ranker(reply()), how="rerank")
     assert sorted(r.passages) == ["fan.md#1", "pump.md#1", "pump.md#2"]
 
 
@@ -198,7 +243,7 @@ def test_ask_vote_and_insights(web):
 
 
 def test_unanswered_questions_are_listed_as_gaps(web):
-    with web(Fake(reply(found=False))) as c:
+    with web(Fake(NOTHING)) as c:
         for q in ("Which pump is blue?", "which pump is blue? "):
             assert c.post("/api/ask", json={"question": q}).json()["outcome"] == "unknown"
         (gap,) = c.get("/api/insights").json()["gaps"]

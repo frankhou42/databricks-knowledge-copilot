@@ -20,7 +20,9 @@ def reply(question: str, passages: str) -> dict:
             "quote": "The moon is made of green cheese.",
             "answer": "Cheese.",
         }
-    return {"found": False, "source": 0, "quote": "", "answer": ""}
+    if question == "fine":
+        return {"wanted": "", "given": "", "answers": True}
+    return {"source": 0, "quote": "", "answer": ""}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,6 +33,8 @@ class Handler(BaseHTTPRequestHandler):
             out = {"embeddings": [[t.lower().count(w) + 0.01 for w in words] for t in body["input"]]}
         else:
             text = body["messages"][1]["content"]
+            if "answers" in body["format"]["properties"]:  # the second look
+                text = "Question: fine"
             question = re.search(r"Question: (.*)", text)[1]
             if "break" in question:
                 self.send_error(500)
