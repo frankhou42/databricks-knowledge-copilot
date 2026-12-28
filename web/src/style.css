@@ -37,7 +37,7 @@ main { padding: 24px; max-width: 860px; margin: 0 auto; }
 .quiet { color: var(--quiet); }
 .warning { background: var(--warn); padding: 10px 14px; border-radius: 6px; }
 [role='alert'] { border: 2px solid light-dark(#b3261e, #f2b8b5); padding: 8px 12px; border-radius: 6px; }
-.source { display: block; color: var(--quiet); font-size: 0.875rem; overflow-wrap: anywhere; }
+.source { display: block; padding: 4px 0; color: var(--quiet); font-size: 0.875rem; overflow-wrap: anywhere; }
 .source q { display: block; color: var(--ink); font-style: italic; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 button, input, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--quiet); border-radius: 6px; padding: 6px 14px; min-height: 36px; }
@@ -55,7 +55,7 @@ ul.plain p { margin: 2px 0; overflow-wrap: anywhere; }
 .heading { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 28px; }
 .heading h3 { margin: 0; }
 details { margin-top: 20px; }
-summary { cursor: pointer; font-weight: 600; }
-pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); padding: 12px; border-radius: 6px; }
+summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); padding: 12px; border-radius: 6px; }
 code { overflow-wrap: anywhere; font-size: 0.85rem; }
 @media (max-width: 760px) { main { padding: 16px; } }

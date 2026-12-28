@@ -39,12 +39,7 @@ def plain(rst: str) -> str:
         if RULE.match(line) and i + 2 < len(lines) and RULE.match(lines[i + 2]) and after.strip():
             i += 1  # a rule above the heading too
             continue
-        if (
-            line.strip()
-            and not line[0].isspace()
-            and RULE.match(after)
-            and len(after) >= len(line) - 1
-        ):
+        if line.strip() and not line[0].isspace() and RULE.match(after) and len(after) >= len(line) - 1:
             mark = after[0]
             if mark not in levels:
                 levels.append(mark)
@@ -93,9 +88,7 @@ def issue(x: dict) -> str:
         text = re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
         text = re.sub(r"(?<![\w.])@[\w-]+", "someone", text)
         # Links to profiles and forks name people too. The project's own links stay.
-        text = re.sub(
-            r"(github(?:usercontent)?\.com/)(?!zephyrproject-rtos)[\w-]+", r"\1someone", text
-        )
+        text = re.sub(r"(github(?:usercontent)?\.com/)(?!zephyrproject-rtos)[\w-]+", r"\1someone", text)
         text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "[address]", text)
         text = re.sub(r"!\[[^\]]*\]\([^)]*\)|<img[^>]*>", "", text)
         text = re.sub(r"/(?:home|Users)/[\w.-]+", "/home/user", text)
