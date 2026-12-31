@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import draw_passages
 import evaluate
+import label
 import measure
 import mlflow
 import pytest
@@ -40,7 +42,7 @@ class FakeIndex:
     def __init__(self, ann=("fan.md#1", "pump.md#1"), hybrid=("pump.md#2", "fan.md#1"), error=None):
         self.lists, self.error, self.asked = {"ann": ann, "hybrid": hybrid}, error, []
 
-    def similarity_search(self, query_text, columns, num_results, query_type):
+    def similarity_search(self, query_text, columns, num_results, query_type, disable_notice):
         self.asked.append((query_text, columns, num_results, query_type))
         if self.error:
             raise self.error
@@ -176,7 +178,9 @@ def test_the_trace_shows_the_question_the_passages_both_calls_and_the_outcome(in
             return super().create(**request)
 
     answer.ask(index, DatabricksModel("m", Two()), Q, "rrf", Search(FakeIndex()))
-    spans = mlflow.get_trace(mlflow.get_last_active_trace_id(thread_local=True)).data.spans
+    trace = mlflow.get_trace(mlflow.get_last_active_trace_id(thread_local=True))
+    assert trace.info.token_usage["total_tokens"] == 2 * (7 + 3)
+    spans = trace.data.spans
     assert [s.span_type for s in spans] == ["CHAIN", "RETRIEVER", "CHAT_MODEL", "CHAT_MODEL"]
     top, search, first, _ = spans
     assert top.inputs == {"question": Q} and top.outputs["outcome"] == "answered"
@@ -383,6 +387,22 @@ def test_without_the_index_the_app_uses_the_word_search(web):
         assert c.post("/api/ask", json={"question": Q}).json()["outcome"] == "answered"
 
 
+def test_a_search_that_fails_later_is_replaced_by_the_word_search(web):
+    class Down:
+        def ids(self, *_):
+            raise SearchError("the endpoint is gone")
+
+    with web(Fake(reply()), search=Down()) as c:
+        assert c.get("/api/insights").json()["search"] == "native"
+        assert c.post("/api/ask", json={"question": Q}).json()["outcome"] == "answered"
+
+
+def test_a_model_that_fails_is_asked_only_once(web):
+    model = Fake(ModelError("busy"), reply())
+    with web(model) as c:
+        assert c.post("/api/ask", json={"question": Q}).json()["outcome"] == "failed"
+
+
 def test_a_vote_is_on_the_trace_of_its_question(web, traces):
     with web(Fake(reply())) as c:
         first = c.post("/api/ask", json={"question": Q}).json()["id"]
@@ -412,3 +432,108 @@ def test_the_app_settings_name_a_real_mode():
     how = text.split("COPILOT_HOW")[1].split('"')[1]
     assert how in answer.MODES and not (ROOT / "requirements.txt").exists()
     assert config.INDEX == "workspace.copilot.passages_index"
+
+
+BY_HAND = [
+    (3, 0, 1 / 4),
+    (6, 0, 1 / 32),
+    (7, 0, 1 / 64),
+    (0, 7, 1 / 64),
+    (8, 1, 20 / 512),
+    (5, 5, 1),
+    (0, 0, 1),
+]
+
+
+@pytest.mark.parametrize("wins, losses, p", BY_HAND)
+def test_the_sign_test_against_values_by_hand(wins, losses, p):
+    assert table.sign_test(wins, losses) == p
+
+
+def made(id, how, place, kind, source="a.md"):
+    found = None if source is None else place is not None
+    return {"id": id, "how": how, "place": place, "kind": kind, "source": source, "found": found,
+            "question": "Which?", "outcome": "answered", "answer": "a | b", "reason": ""}  # fmt: skip
+
+
+COMPARED = [
+    made("W1", "bm25", None, "missing"), made("W1", "vector", 1, "right answer"),
+    made("W2", "bm25", 2, "right answer"), made("W2", "vector", None, "wrong"),
+    made("W3", "bm25", None, "missing"), made("W3", "vector", 4, "missing"),
+    made("W4", "bm25", 1, "right answer"), made("W4", "vector", 1, "right answer"),
+    made("W5", "bm25", None, "right refusal", None), made("W5", "vector", None, "wrong", None),
+]  # fmt: skip
+
+
+def test_modes_are_compared_on_the_same_questions():
+    text = table.against_bm25(COMPARED, ["bm25", "vector"])
+    # Found: W1 and W3 only with vector, W2 only with BM25. Right: W1 against W2 and W5.
+    assert "| Vector | 2 / 1 | 1.000 | 1 / 2 | 1.000 |" in text
+    assert "Right passage in first place, of 4: BM25 1, Vector 2." in text
+    assert table.against_bm25(COMPARED[::2], ["bm25"]) == ""
+
+
+def test_only_questions_on_which_the_modes_differ_are_listed():
+    text = table.differences(COMPARED)
+    assert [x[3:5] for x in text.splitlines() if x.startswith("## ")] == ["W1", "W2", "W3", "W5"]
+    assert "| Vector | right answer | 1 | a \\| b |" in text and "Right source: none" in text
+
+
+def test_the_table_command_finds_a_changed_file(tmp_path, monkeypatch):
+    rows = [{**r, "cited": None, "tokens": 1, "seconds": {"search": 0.1, "total": 1.0}} for r in COMPARED]
+    (tmp_path / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    def command(*args):
+        monkeypatch.setattr("sys.argv", ["table.py", "--out", str(tmp_path), *args])
+        table.main()
+
+    command()
+    command("--check")
+    (tmp_path / "differences.md").write_text("better")
+    with pytest.raises(SystemExit, match="differences.md doesn't match"):
+        command("--check")
+
+
+def test_the_place_of_the_right_passage(index):
+    q = {"source": "pump.md", "passage": "starts at 40 bar", "key": "40"}
+    right = next(p.id for p in index.passages if answer.holds(p, q["passage"]))
+    other = next(p.id for p in index.passages if p.page != "pump.md")
+    assert measure.place(q, [right, other], index) == 1
+    assert measure.place(q, [other, right], index) == 2
+    assert measure.place(q, [other], index) is None
+    assert measure.place({**q, "source": None}, [right], index) is None
+
+
+def test_the_own_words_questions_fit_the_documents():
+    index = Index(read(ROOT / "corpus")[0])
+    old = [q for split in ("dev", "heldout") for q in measure.load_questions(split)]
+    new = measure.load_questions("own_words")
+    drawn = {p.id for p in draw_passages.draw()}
+    assert len(new) == 48 and sum(q["source"] is None for q in new) == 12
+    assert len({q["id"] for q in old + new}) == len(old + new)
+    assert not {q["source"] for q in new if q["source"]} & {q["source"] for q in old}
+    for q in new:
+        if q["source"]:
+            holding = [p for p in index.passages if answer.holds(p, q["passage"])]
+            assert {p.page for p in holding} == {q["source"]} and {p.id for p in holding} & drawn, q["id"]
+        else:
+            assert not index.never_mentioned(q["question"]), q["id"]
+
+
+def test_labels_are_saved_without_showing_the_grade(tmp_path, monkeypatch, capsys):
+    cited = "docs/hardware/peripherals/uart.md#1"
+    rows = [{"id": i, "how": "bm25", "outcome": "answered", "cited": cited, "question": "Q?", "answer": "A.",
+             "kind": "THE GRADE"} for i in ("H1", "H2", "H3")]  # fmt: skip
+    (tmp_path / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    labels = tmp_path / "labels.jsonl"
+    args = ["label.py", "--how", "bm25", "--out", str(tmp_path), "--labels", str(labels)]
+    monkeypatch.setattr("sys.argv", args)
+    typed = ["maybe", "y", "", "q", "n", "other chip", "q"]
+    monkeypatch.setattr("builtins.input", lambda _: typed.pop(0))
+    label.main()
+    label.main()  # goes on after H1
+    assert not typed
+    saved = [json.loads(x) for x in labels.read_text().splitlines()]
+    assert [tuple(x.values()) for x in saved] == [
+        ("H1", "bm25", True, ""), ("H2", "bm25", False, "other chip")]  # fmt: skip
+    assert "THE GRADE" not in capsys.readouterr().out

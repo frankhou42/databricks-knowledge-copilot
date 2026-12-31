@@ -24,7 +24,7 @@ clean:
 	rm -rf out web/dist
 
 table:  ## builds results/table.md again from the raw answers
-	uv run python scripts/table.py
+	for f in results results/own_words; do uv run python scripts/table.py --out $$f || exit 1; done
 
 deploy-branch: web  ## puts the built page next to the code on the branch "deploy", for the app
 	git diff --quiet HEAD && git switch -C deploy && git add -f web/dist && git commit -qm "The built page, for the app" && git switch -

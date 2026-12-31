@@ -24,16 +24,28 @@ from copilot.answer import MODES, Result, holds
 
 ROOT = Path(__file__).parents[1]
 CANT_READ = "the model's answer can't be read"
+SPLITS = ["dev", "heldout", "own_words"]
 GIVE_UP = 4  # failures in a row; then the quota is probably used up
 
 
 def load_questions(split: str) -> list[dict]:
-    lines = (ROOT / "eval/questions.jsonl").read_text().splitlines()
+    """`split` is dev, heldout or own_words."""
+    files = [ROOT / "eval/questions.jsonl", ROOT / "eval/own_words.jsonl"]
+    lines = [line for f in files for line in f.read_text().splitlines()]
     return [q for q in map(json.loads, lines) if q["split"] == split]
 
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def place(q: dict, found: list[str], index) -> int | None:
+    """Where the right passage is in the list: 1 is first, None is not there."""
+    if q["source"] is None:
+        return None
+    # grade() says if the right passage is in a list, so ask it about one passage at a time.
+    one = (grade(q, Result("unknown", "", [i]), index)["found"] for i in found)
+    return next((n for n, right in enumerate(one, 1) if right), None)
 
 
 def is_final(row: dict) -> bool:
@@ -42,7 +54,7 @@ def is_final(row: dict) -> bool:
 
 
 def saved(out: Path) -> list[dict]:
-    order = {q["id"]: n for n, q in enumerate(load_questions("dev") + load_questions("heldout"))}
+    order = {q["id"]: n for n, q in enumerate(sum(map(load_questions, SPLITS), []))}
     rows = [json.loads(f.read_text()) for f in (out / "answers").glob("*.json")]
     return sorted(rows, key=lambda r: (order[r["id"]], MODES.index(r["how"])))
 
@@ -50,8 +62,8 @@ def saved(out: Path) -> list[dict]:
 def ask_all(out: Path, split: str, index, model, search, facts: dict,
             hows: list[str] = MODES, limit: int | None = None) -> list[dict]:  # fmt: skip
     """`facts` goes into the manifest. A run can only be continued with the same facts."""
-    if split == "heldout" and (not facts["commit"] or facts["uncommitted_changes"] is not False):
-        raise SystemExit("the held-out questions need a clean commit")
+    if split != "dev" and (not facts["commit"] or facts["uncommitted_changes"] is not False):
+        raise SystemExit(f"the {split} questions need a clean commit")
     if split == "dev" and out.name == "results":
         raise SystemExit("results/ is for the held-out questions")
     questions = load_questions(split)[:limit]
@@ -82,6 +94,7 @@ def ask_all(out: Path, split: str, index, model, search, facts: dict,
             model.calls = []
             r = answer.ask(index, model, q["question"], how, search)
             row = {**q, "how": how, **r.as_dict(), **grade(q, r, index),
+                   "place": place(q, r.passages, index),
                    "tokens": sum(c["tokens_in"] + c["tokens_out"] for c in model.calls),
                    "model_output": [c["output"] for c in model.calls],
                    "trace_id": mlflow.get_last_active_trace_id(thread_local=True)}  # fmt: skip

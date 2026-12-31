@@ -2,7 +2,7 @@
 
 Ask a question about an engineering project's documentation. The answer comes with the sentence it is based on and a link to the page. If the documents don't say it, the copilot says so.
 
-This is a port of [eng-knowledge-copilot](https://github.com/frankhou42/eng-knowledge-copilot), which runs on one computer. The question here: **on Databricks, does search by meaning or hybrid search beat plain word search (BM25) enough to justify it?**
+This is a port of [eng-knowledge-copilot](https://github.com/frankhou42/eng-knowledge-copilot), which runs on one computer. The question here: **on Databricks, does search by meaning or hybrid search beat plain word search (BM25) enough to justify it?** What counts as better was [fixed before the first run](eval/README.md#what-counts-as-better).
 
 > **Status: built and tested without a workspace, not yet run on Databricks.** There are no results yet. The notebooks, the search index and the app haven't been tried in a real workspace.
 
@@ -59,7 +59,9 @@ The comparison, and the results table from its raw answers:
 ```sh
 uv run python scripts/workspace.py run 04_evaluate split=dev
 uv run python scripts/workspace.py run 04_evaluate split=heldout --ref frozen-v1
+uv run python scripts/workspace.py run 04_evaluate split=own_words --ref frozen-v1
 uv run python scripts/workspace.py fetch heldout-<commit> results
+uv run python scripts/workspace.py fetch own_words-<commit> results/own_words
 make table
 ```
 
@@ -74,6 +76,7 @@ uv run python scripts/workspace.py deploy
 
 ## Limits
 
+- **Each question set leans one way.** The 48 held-out questions mostly use the words of the documents, which suits BM25. The 48 [own-words questions](eval/README.md#a-second-set-in-peoples-own-words) avoid them, which suits a search by meaning. So they are reported apart.
 - **The held-out questions are reused.** The local version already ran them once. Old and new scores can't be compared as a gain from the search, because the models changed too. [More](eval/README.md#on-databricks)
 - **No person has checked the questions.** A coding agent wrote them and the patterns that grade the answers. `scripts/label.py` is for the first check by a person.
 - Each question is answered alone, without the ones before it.
