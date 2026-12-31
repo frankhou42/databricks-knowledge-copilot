@@ -1,10 +1,19 @@
 [project]
-name = "eng-knowledge-copilot"
+name = "databricks-knowledge-copilot"
 version = "0.1.0"
-description = "Answers engineering questions from documentation, with checked citations, and says when it doesn't know"
+description = "The engineering knowledge copilot on Databricks: AI Search against BM25, measured with MLflow"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115", "httpx>=0.28", "numpy>=2.1", "uvicorn>=0.32"]
+dependencies = [
+    "databricks-ai-search>=0.83",
+    "databricks-openai>=0.19",
+    "databricks-sdk>=0.100",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "mlflow>=3.11",
+    "numpy>=2.1",
+    "uvicorn>=0.32",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
@@ -21,6 +30,9 @@ line-length = 110
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*" = ["E402", "E501", "F821"]  # spark, dbutils and what _run defines
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

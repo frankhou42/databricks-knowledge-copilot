@@ -1,6 +1,8 @@
-"""Asks every evaluation question and sorts what goes wrong.
+"""The original, local evaluation with Ollama. Its grading and its table are used on Databricks too.
 
-    uv run python scripts/evaluate.py --out results                # held out: BM25 and hybrid
+Asks every evaluation question and sorts what goes wrong.
+
+    uv run python scripts/evaluate.py --out out/local              # held out: BM25 and hybrid
     uv run python scripts/evaluate.py --split dev --how bm25 hybrid rerank --out out/dev
 
 A failure is one of three kinds:
@@ -56,15 +58,16 @@ def grade(q: dict, r, index: Index) -> dict:
     return {"kind": kind, "found": found}
 
 
-def table(rows: list[dict], hows: list[str]) -> str:
-    out = ["| | " + " | ".join(NAMES[h] for h in hows) + " |", "|---|" + "---:|" * len(hows)]
+def table(rows: list[dict], hows: list[str], names: dict = NAMES) -> str:
+    out = ["| | " + " | ".join(names[h] for h in hows) + " |", "|---|" + "---:|" * len(hows)]
 
     def line(name, f):
         out.append(f"| {name} | " + " | ".join(f([r for r in rows if r["how"] == h])
                                                 for h in hows) + " |")  # fmt: skip
 
     def share(some, of):
-        return f"{len(some)} of {len(of)} ({len(some) / len(of):.0%})"
+        percent = f" ({len(some) / len(of):.0%})" if of else ""
+        return f"{len(some)} of {len(of)}{percent}"
 
     def kinds(r, *k):
         return [x for x in r if x["kind"] in k]

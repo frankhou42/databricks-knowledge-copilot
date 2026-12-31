@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, release TEXT NOT NULL, question TEXT NOT NULL,
     outcome TEXT NOT NULL, reason TEXT NOT NULL, answer TEXT NOT NULL, cited TEXT,
     passages TEXT NOT NULL, seconds REAL NOT NULL, tokens INTEGER NOT NULL,
-    vote INTEGER CHECK (vote IN (-1, 1)), note TEXT
+    trace TEXT, vote INTEGER CHECK (vote IN (-1, 1)), note TEXT
 );
 """
 
@@ -23,14 +23,14 @@ class Store:
         self.lock = threading.Lock()
         self.db.executescript(SCHEMA)
 
-    def add(self, release: str, question: str, result, tokens: int) -> int:
+    def add(self, release: str, question: str, result, tokens: int, trace: str | None = None) -> int:
         with self.lock, self.db:
             return self.db.execute(
                 "INSERT INTO questions (at, release, question, outcome, reason, answer, cited,"
-                " passages, seconds, tokens) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " passages, seconds, tokens, trace) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (datetime.now(UTC).isoformat(timespec="seconds"), release, question,
                  result.outcome, result.reason, result.answer, result.cited,
-                 json.dumps(result.passages), result.seconds["total"], tokens),
+                 json.dumps(result.passages), result.seconds["total"], tokens, trace),
             ).lastrowid  # fmt: skip
 
     def vote(self, id: int, vote: int, note: str) -> bool:
@@ -38,6 +38,10 @@ class Store:
             done = self.db.execute("UPDATE questions SET vote = ?, note = ? WHERE id = ?",
                                    (vote, note, id))  # fmt: skip
             return done.rowcount == 1
+
+    def trace(self, id: int) -> str | None:
+        with self.lock:
+            return self.db.execute("SELECT trace FROM questions WHERE id = ?", (id,)).fetchone()[0]
 
     def insights(self) -> dict:
         def rows(sql):

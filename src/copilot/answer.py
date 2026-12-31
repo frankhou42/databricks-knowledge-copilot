@@ -4,11 +4,17 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 
+import mlflow
+from mlflow.entities import SpanType
+
+from . import config
 from .index import Index, Passage, fuse
 from .model import ModelError
+from .search import Search, SearchError
 
 TOP = 5  # passages that the model reads
 POOL = 20  # candidates from each search
+MODES = ["bm25", "vector", "rrf", "native"]  # on Databricks
 TEXT = {"type": "string", "maxLength": 600}
 SHORT = {"type": "string", "maxLength": 150}
 
@@ -71,11 +77,36 @@ class Result:
         return asdict(self)
 
 
-def retrieve(index: Index, model, question: str, how: str) -> list[str]:
-    """`how` is "bm25", "hybrid" or "rerank"."""
-    words = index.bm25(question, TOP if how == "bm25" else POOL)
+def ranked(index: Index, search: Search, question: str, how: str) -> list[str]:
     if how == "bm25":
-        return words
+        return index.bm25(question, TOP)
+    if how == "vector":
+        return search.ids(question, TOP)
+    if how == "rrf":
+        return fuse(index.bm25(question, POOL), search.ids(question, POOL))[:TOP]
+    if how == "native":
+        return search.ids(question, POOL, "hybrid")[:TOP]
+    raise ValueError(how)
+
+
+def passages(index: Index, search: Search, question: str, how: str) -> list[dict]:
+    """The best passages, in the shape that MLflow's groundedness judge reads from the trace."""
+    with mlflow.start_span("retrieve", span_type=SpanType.RETRIEVER) as span:
+        span.set_inputs({"question": question, "how": how})
+        ids = ranked(index, search, question, how)
+        if strange := [i for i in ids if i not in index.by_id]:
+            raise SearchError(f"the search index is out of date: it has {strange[0]}")
+        found = [{"id": i, "page_content": index.by_id[i].text,
+                  "metadata": {"doc_uri": index.by_id[i].page}} for i in ids]  # fmt: skip
+        span.set_outputs(found)
+        return found
+
+
+def retrieve(index: Index, model, question: str, how: str, search: Search | None = None) -> list[str]:
+    """`how` is one of MODES, or "hybrid" or "rerank" for the local version with Ollama."""
+    if how in MODES:
+        return [p["id"] for p in passages(index, search, question, how)]
+    words = index.bm25(question, POOL)
     near = index.nearest(model.embed([question], "query")[0], POOL)
     both = fuse(words, near)
     if how == "hybrid":
@@ -104,7 +135,18 @@ def holds(p: Passage, quote: str) -> bool:
     return flat(quote) in text or all(x in text for x in parts)
 
 
-def ask(index: Index, model, question: str, how: str = "hybrid") -> Result:
+def ask(index: Index, model, question: str, how: str = "hybrid",
+        search: Search | None = None) -> Result:  # fmt: skip
+    with mlflow.start_span("ask", span_type=SpanType.CHAIN) as span:
+        span.set_inputs({"question": question})
+        name = getattr(model, "name", type(model).__name__)
+        span.set_attributes({"how": how, "model": name, "commit": config.COMMIT})
+        r = answer(index, model, question, how, search)
+        span.set_outputs(r.as_dict())
+        return r
+
+
+def answer(index: Index, model, question: str, how: str, search: Search | None) -> Result:
     start = time.monotonic()
     found: list[str] = []
     seconds: dict = {}
@@ -113,14 +155,15 @@ def ask(index: Index, model, question: str, how: str = "hybrid") -> Result:
             told = f"I don't know. The documents never mention “{strange[0]}”."
             return Result("unknown", told, [], reason="a name in the question is in no document",
                           seconds={"search": 0.0, "total": 0.0})  # fmt: skip
-        found = retrieve(index, model, question, how)
+        found = retrieve(index, model, question, how, search)
         seconds["search"] = round(time.monotonic() - start, 3)
         if not found:
             r = Result("unknown", DONT_KNOW, [], reason="the search found nothing")
         else:
             r = read(index, model, question, found)
     except ModelError as e:
-        r = Result("failed", "The model isn't available right now. Please try again.", found,
+        what = "search" if isinstance(e, SearchError) else "model"
+        r = Result("failed", f"The {what} isn't available right now. Please try again.", found,
                    reason=str(e))  # fmt: skip
     seconds["total"] = round(time.monotonic() - start, 3)
     r.seconds = seconds

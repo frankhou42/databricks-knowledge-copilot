@@ -3,21 +3,23 @@
 uvicorn copilot.api:create_app --factory
 """
 
-import hashlib
 import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-import numpy as np
+import mlflow
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
+from mlflow.entities import AssessmentSource
 from pydantic import BaseModel, Field
 
-from . import answer
+from . import answer, config
 from .index import Index, read
+from .local import vectors  # noqa: F401  the original tests look for it here
 from .model import ModelError, Ollama
+from .search import connect
 from .store import Store
 
 log = logging.getLogger("uvicorn.error")
@@ -25,7 +27,7 @@ CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self';"
     " base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
-HOW = "hybrid"
+HOW = os.environ.get("COPILOT_HOW", "bm25")  # one of answer.MODES
 RELEASE = os.environ.get("COPILOT_RELEASE", "dev")
 
 
@@ -38,19 +40,30 @@ class Vote(BaseModel):
     note: Annotated[str, Field(max_length=500)] = ""
 
 
-def vectors(passages, model, folder: Path) -> np.ndarray:
-    """Embeds the corpus once. The file name depends on the text, so it can't get stale."""
-    text = "\0".join(f"{p.id}\0{p.title}\0{p.text}" for p in passages) + model.embedder
-    file = folder / f"vectors-{hashlib.sha256(text.encode()).hexdigest()[:16]}.npy"
-    if file.exists():
-        return np.load(file)
-    v = model.embed([f"{p.title}\n{p.text}" for p in passages], "document")
-    folder.mkdir(parents=True, exist_ok=True)
-    np.save(file, v)
-    return v
+def on_trace(trace: str | None, vote: Vote) -> bool:
+    """Puts the vote on the question's trace too. The vote is already saved, so this may fail."""
+    if not trace:
+        return False
+    try:
+        mlflow.log_feedback(trace_id=trace, name="helpful", value=vote.vote == 1,
+                            rationale=vote.note.strip() or None,
+                            source=AssessmentSource("HUMAN", "app"))  # fmt: skip
+        return True
+    except Exception as e:
+        log.warning("the vote isn't on the trace: %s", type(e).__name__)
+        return False
 
 
-def create_app(corpus: Path | None = None, data: Path | None = None, make_model=Ollama) -> FastAPI:
+def chat_model():
+    if not config.in_databricks():
+        return Ollama()
+    from .databricks_model import DatabricksModel
+
+    return DatabricksModel()
+
+
+def create_app(corpus: Path | None = None, data: Path | None = None, make_model=chat_model,
+               make_search=connect) -> FastAPI:  # fmt: skip
     corpus = corpus or Path(os.environ.get("COPILOT_CORPUS", "corpus"))
     data = data or Path(os.environ.get("COPILOT_DATA", "out"))
 
@@ -59,13 +72,15 @@ def create_app(corpus: Path | None = None, data: Path | None = None, make_model=
         passages, app.state.broken = read(corpus)
         for b in app.state.broken:
             log.warning("%s %s", b["page"], b["problem"])
-        try:
-            v, app.state.how = vectors(passages, make_model(), data), HOW
-        except ModelError as e:
-            # The word search works without the embedding model. Better than nothing.
-            log.warning("only the word search is available: %s", e)
-            v, app.state.how = None, "bm25"
-        app.state.index = Index(passages, v)
+        app.state.index, app.state.search, app.state.how = Index(passages), None, "bm25"
+        if HOW != "bm25":
+            try:
+                app.state.search, app.state.how = make_search(), HOW
+            except ModelError as e:
+                # The word search needs no workspace. Better than nothing.
+                log.warning("only the word search is available: %s", e)
+        if not os.environ.get("MLFLOW_TRACKING_URI"):
+            mlflow.tracing.disable()  # without a server, the traces would fill this folder
         data.mkdir(parents=True, exist_ok=True)
         app.state.store = Store(data / "questions.db")
         yield
@@ -75,9 +90,10 @@ def create_app(corpus: Path | None = None, data: Path | None = None, make_model=
     @app.post("/api/ask")
     def ask(body: Question):
         model, index = make_model(), app.state.index
-        r = answer.ask(index, model, body.question.strip(), app.state.how)
+        r = answer.ask(index, model, body.question.strip(), app.state.how, app.state.search)
+        trace = mlflow.get_last_active_trace_id(thread_local=True)
         tokens = sum(c["tokens_in"] + c["tokens_out"] for c in getattr(model, "calls", []))
-        id = app.state.store.add(RELEASE, body.question.strip(), r, tokens)
+        id = app.state.store.add(RELEASE, body.question.strip(), r, tokens, trace)
         shown = [index.by_id[i] for i in r.passages]
         return {"id": id, **r.as_dict(),
                 "passages": [{"id": p.id, "page": p.page, "title": p.title, "text": p.text}
@@ -87,7 +103,7 @@ def create_app(corpus: Path | None = None, data: Path | None = None, make_model=
     def vote(id: int, body: Vote):
         if not app.state.store.vote(id, body.vote, body.note.strip()):
             raise HTTPException(404, "There is no such question.")
-        return {"ok": True}
+        return {"ok": True, "on_trace": on_trace(app.state.store.trace(id), body)}
 
     @app.get("/api/insights")
     def insights():
