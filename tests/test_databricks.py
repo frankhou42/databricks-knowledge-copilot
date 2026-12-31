@@ -272,9 +272,10 @@ def test_an_answer_that_cant_be_read_counts_and_is_not_asked_again(index, tmp_pa
 @pytest.mark.parametrize("facts", [{"commit": "", "uncommitted_changes": False},
                                    {"commit": "a", "uncommitted_changes": True},
                                    {"commit": "a", "uncommitted_changes": None}])  # fmt: skip
-def test_held_out_questions_need_a_clean_commit(index, tmp_path, facts):
+@pytest.mark.parametrize("split", ["heldout", "own_words"])
+def test_questions_for_the_result_need_a_clean_commit(index, tmp_path, split, facts):
     with pytest.raises(SystemExit, match="clean commit"):
-        measure.ask_all(tmp_path, "heldout", index, Counting(), None, facts)
+        measure.ask_all(tmp_path, split, index, Counting(), None, facts)
 
 
 def test_development_answers_never_go_into_results(index, tmp_path):
@@ -399,9 +400,17 @@ def test_a_search_that_fails_later_is_replaced_by_the_word_search(web):
 
 
 def test_a_model_that_fails_is_asked_only_once(web):
-    model = Fake(ModelError("busy"), reply())
+    class Busy(Fake):
+        asked = 0
+
+        def ask(self, *_):
+            self.asked += 1
+            raise ModelError("busy")
+
+    model = Busy()
     with web(model) as c:
         assert c.post("/api/ask", json={"question": Q}).json()["outcome"] == "failed"
+    assert model.asked == 1
 
 
 def test_a_vote_is_on_the_trace_of_its_question(web, traces):

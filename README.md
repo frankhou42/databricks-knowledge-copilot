@@ -28,7 +28,7 @@ There are four ways to find the five passages. The model, the prompts and the ch
 | `rrf` | `bm25` and `vector`, merged by reciprocal rank fusion |
 | `native` | the hybrid search of AI Search |
 
-If the search or the model fails, the outcome is "failed". It never turns into an answer or into "I don't know". Every question leaves a trace in MLflow with the passages, both model calls and the outcome. A vote in the app is saved on that trace.
+If the search or the model fails, the outcome is "failed". It never turns into an answer or into "I don't know". In the app, the word search steps in when AI Search is down. Every question leaves a trace in MLflow with the passages, both model calls and the outcome. A vote in the app is saved on that trace.
 
 ## What a local test already shows
 
@@ -51,7 +51,7 @@ This says something about the questions, not about Databricks, which uses other 
 You need [uv](https://docs.astral.sh/uv/) and Node 22. The browser tests use your installed Chrome.
 
 ```sh
-make test   # 124 Python tests; no model, no workspace
+make test   # 127 Python tests; no model, no workspace
 make e2e    # 8 browser tests
 make demo   # the original with local models; needs Ollama
 ```
