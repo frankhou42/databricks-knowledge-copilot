@@ -35,6 +35,23 @@ Fixed before the first run in the workspace:
 - Grading by the original rules, in code. The judge of MLflow is reported next to it and changes no grade.
 - A failure of the workspace, such as a used-up quota, is asked again. An answer that isn't valid JSON is the model's fault and counts as a failure.
 
+### A second set, in people's own words
+
+The 48 held-out questions can't show whether another search is better:
+
+- BM25 finds the right passage for 33 of the 36 that have an answer. Another search can win at most 3 questions, and even 3 wins without a loss could easily be luck (sign test, p = 0.25).
+- Most of them use the words of the page. In the median question, 68% of the content words are also in the right passage. That suits a word search.
+
+[`own_words.jsonl`](own_words.jsonl) has 48 more: 36 with an answer, 12 without. They ask the way somebody would who hasn't read the page: "a counting lock that is already full" instead of "semaphore at its limit". Here, 27% of the content words are in the right passage.
+
+- [`scripts/draw_passages.py`](../scripts/draw_passages.py) drew one passage from each of 48 random pages that no older question uses. A coding agent wrote the questions from them and left out 12 passages without a clear fact.
+- They were committed before any search ran on them. None was changed or dropped because of what a search found.
+- **This set leans the other way.** Avoiding the words of the page suits a search by meaning. So both sets are reported, always apart, and never as one number.
+
+### What counts as better
+
+Fixed before the first run in the workspace. A mode beats BM25 if it finds the right passage in the top 5 more often on the own-words questions, with p below 0.017 in the exact sign test (0.05 divided by three comparisons), and doesn't get fewer questions right overall on either set. With 36 questions that takes at least 7 wins and no loss, so only a large difference can show.
+
 ### Choices made on the development questions
 
 Not made yet: the workspace isn't set up.
