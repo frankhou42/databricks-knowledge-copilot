@@ -48,6 +48,8 @@ The 48 held-out questions can't show whether another search is better:
 - They were committed before any search ran on them. None was changed or dropped because of what a search found.
 - **This set leans the other way.** Avoiding the words of the page suits a search by meaning. So both sets are reported, always apart, and never as one number.
 
+**What is already known about both sets.** After that commit, [`scripts/local_search.py`](../scripts/local_search.py) searched once for each question, with BM25 and with local embeddings, to see whether the questions leave room for a difference. They do: [the counts](../README.md#what-a-local-test-already-shows), [the rows](local_search.jsonl). Nothing was changed because of it. No answer was written, and the search of Databricks hasn't seen the questions.
+
 ### What counts as better
 
 Fixed before the first run in the workspace. A mode beats BM25 if it finds the right passage in the top 5 more often on the own-words questions, with p below 0.017 in the exact sign test (0.05 divided by three comparisons), and doesn't get fewer questions right overall on either set. With 36 questions that takes at least 7 wins and no loss, so only a large difference can show.

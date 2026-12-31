@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import draw_passages
 import evaluate
 import label
+import local_search
 import measure
 import mlflow
 import pytest
@@ -518,6 +519,12 @@ def test_the_own_words_questions_fit_the_documents():
             assert {p.page for p in holding} == {q["source"]} and {p.id for p in holding} & drawn, q["id"]
         else:
             assert not index.never_mentioned(q["question"]), q["id"]
+
+
+def test_the_readme_has_the_counts_of_the_local_search():
+    rows = table.load(local_search.FILE)
+    assert len(rows) == 2 * 36 * 3
+    assert local_search.counts(rows) in (ROOT / "README.md").read_text()
 
 
 def test_labels_are_saved_without_showing_the_grade(tmp_path, monkeypatch, capsys):
