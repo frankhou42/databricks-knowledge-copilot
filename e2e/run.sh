@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts the server with a stand-in for the model, runs the browser tests, and stops both.
 data=$(mktemp -d)
-python3 fake_ollama.py &
+uv run --project .. python fake_ollama.py &
 model=$!
 cd ..
 OLLAMA_URL=http://127.0.0.1:11499 COPILOT_DATA="$data" COPILOT_RELEASE=e2e \
