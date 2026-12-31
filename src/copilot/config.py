@@ -5,7 +5,7 @@ import os
 SCHEMA = os.environ.get("COPILOT_SCHEMA", "workspace.copilot")
 TABLE = SCHEMA + ".passages"
 INDEX = os.environ.get("COPILOT_INDEX", SCHEMA + ".passages_index")
-VOLUME = "/Volumes/" + SCHEMA.replace(".", "/") + "/results"  # what a run writes
+VOLUME = os.environ.get("COPILOT_VOLUME", "/Volumes/" + SCHEMA.replace(".", "/") + "/results")  # results
 ENDPOINT = os.environ.get("COPILOT_ENDPOINT", "copilot")
 # The same family as the gemma3:4b of the local version. notebooks/00_check shows if it is there.
 CHAT = os.environ.get("COPILOT_MODEL", "databricks-gemma-3-12b")

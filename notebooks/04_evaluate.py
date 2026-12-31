@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # The evaluation
-# MAGIC `split` is `dev` or `heldout`. The answers go to the volume `results`, in a folder named after the split and the commit. If the quota runs out, start it again with the same settings.
+# MAGIC `split` is `dev`, `heldout` or `own_words`. The answers go to the volume `results`, in a folder named after the split and the commit. If the quota runs out, start it again with the same settings.
 
 # COMMAND ----------
 
@@ -13,7 +13,7 @@ dbutils.library.restartPython()
 
 # COMMAND ----------
 
-dbutils.widgets.dropdown("split", "dev", ["dev", "heldout"])
+dbutils.widgets.dropdown("split", "dev", ["dev", "heldout", "own_words"])
 dbutils.widgets.text("modes", "bm25 vector rrf native")
 dbutils.widgets.dropdown("judge", "yes", ["yes", "no"])
 
@@ -22,6 +22,8 @@ dbutils.widgets.dropdown("judge", "yes", ["yes", "no"])
 # MAGIC %run ./_run
 
 # COMMAND ----------
+
+import json
 
 import measure
 

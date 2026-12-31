@@ -22,7 +22,7 @@ sys.path.insert(0, "../src")
 from databricks.ai_search.client import AISearchClient
 
 from copilot import config
-from copilot.search import Search
+from copilot.search import connect
 
 rows = spark.table(config.TABLE).count()
 client = AISearchClient(disable_notice=True)
@@ -65,7 +65,7 @@ assert status.get("indexed_row_count") == rows, (
     f"the index has {status.get('indexed_row_count')} of {rows} rows"
 )
 
-search = Search(index)
+search = connect()  # opened anew: right after its creation, an index doesn't know its address
 samples = {q: {t: search.ids(q, 3, t) for t in ("ann", "hybrid")} for q in (
     "What does uart_poll_in return when nothing was received?",
     "Can an interrupt handler wait on an empty message queue?",

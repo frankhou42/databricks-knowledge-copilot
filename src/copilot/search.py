@@ -18,7 +18,8 @@ class Search:
         """The IDs of the best passages. `query_type` is "ann" (by meaning) or "hybrid"."""
         try:
             found = self.index.similarity_search(
-                query_text=question, columns=["id"], num_results=n, query_type=query_type)  # fmt: skip
+                query_text=question, columns=["id"], num_results=n, query_type=query_type,
+                disable_notice=True)  # fmt: skip
             # Without a hit, there is no data_array at all.
             return [row[0] for row in found["result"].get("data_array") or []]
         except Exception as e:

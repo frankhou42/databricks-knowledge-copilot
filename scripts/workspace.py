@@ -68,6 +68,9 @@ def run(w: WorkspaceClient, notebook: str, settings: dict, ref: str) -> None:
     except Exception as e:
         failed = e
     done = w.jobs.get_run(wait.run_id)
+    # The SDK raises only when Databricks itself had a problem, not when the notebook failed.
+    if not failed and done.state.result_state != jobs.RunResultState.SUCCESS:
+        failed = done.state.result_state
     out = w.jobs.get_run_output(done.tasks[0].run_id)
     if failed:
         sys.exit(f"failed: {out.error or failed}\n{(out.error_trace or '')[-3000:]}")
