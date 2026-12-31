@@ -1,0 +1,13 @@
+# The packages come from uv.lock. A requirements.txt here would win over it and force Python 3.11.
+command: ["uvicorn", "copilot.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "$DATABRICKS_APP_PORT"]
+env:
+  - name: COPILOT_MODEL
+    valueFrom: "model"
+  - name: COPILOT_INDEX
+    valueFrom: "index"
+  - name: COPILOT_HOW # chosen on the development questions
+    value: "native"
+  - name: MLFLOW_TRACKING_URI
+    value: "databricks"
+  - name: MLFLOW_EXPERIMENT_ID
+    valueFrom: "experiment"
