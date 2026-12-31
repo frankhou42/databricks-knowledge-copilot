@@ -5,6 +5,7 @@ from functools import cache
 
 import mlflow
 from mlflow.entities import SpanType
+from mlflow.tracing.constant import SpanAttributeKey
 
 from . import config
 from .model import ModelError
@@ -51,7 +52,10 @@ class DatabricksModel:
                         "tokens_out": r.usage.completion_tokens}  # fmt: skip
                 self.calls.append(call)
                 span.set_outputs(text)
-                span.set_attribute("tokens", [call["tokens_in"], call["tokens_out"]])
+                # MLflow adds these up for each trace and shows them.
+                span.set_attribute(SpanAttributeKey.CHAT_USAGE, {
+                    "input_tokens": call["tokens_in"], "output_tokens": call["tokens_out"],
+                    "total_tokens": call["tokens_in"] + call["tokens_out"]})  # fmt: skip
                 out = json.loads(text)
             except (AttributeError, IndexError, TypeError, ValueError) as e:
                 raise ModelError("the model's answer can't be read") from e

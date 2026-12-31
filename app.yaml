@@ -5,8 +5,8 @@ env:
     valueFrom: "model"
   - name: COPILOT_INDEX
     valueFrom: "index"
-  - name: COPILOT_HOW # chosen on the development questions
-    value: "native"
+  - name: COPILOT_HOW # the baseline, until the measurement shows that another mode is better
+    value: "bm25"
   - name: MLFLOW_TRACKING_URI
     value: "databricks"
   - name: MLFLOW_EXPERIMENT_ID

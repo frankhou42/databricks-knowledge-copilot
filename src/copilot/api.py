@@ -91,6 +91,10 @@ def create_app(corpus: Path | None = None, data: Path | None = None, make_model=
     def ask(body: Question):
         model, index = make_model(), app.state.index
         r = answer.ask(index, model, body.question.strip(), app.state.how, app.state.search)
+        if r.outcome == "failed" and not r.passages and app.state.how != "bm25":
+            # Without passages, it was the search that failed. The word search needs no workspace.
+            log.warning("asked again with the word search: %s", r.reason)
+            r = answer.ask(index, model, body.question.strip(), "bm25")
         trace = mlflow.get_last_active_trace_id(thread_local=True)
         tokens = sum(c["tokens_in"] + c["tokens_out"] for c in getattr(model, "calls", []))
         id = app.state.store.add(RELEASE, body.question.strip(), r, tokens, trace)
