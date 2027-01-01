@@ -1,4 +1,11 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "5"
+# ///
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC # The evaluation
 # MAGIC `split` is `dev`, `heldout` or `own_words`. The answers go to the volume `results`, in a folder named after the split and the commit. If the quota runs out, start it again with the same settings.

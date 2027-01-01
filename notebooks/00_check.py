@@ -1,4 +1,11 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "5"
+# ///
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC # What does this workspace offer?
 # MAGIC Nothing here changes anything, except that the schema `workspace.copilot` is created. Every check runs, also when an earlier one failed.

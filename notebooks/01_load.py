@@ -1,4 +1,11 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "5"
+# ///
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC # The passages, as a Delta table
 # MAGIC Cut by the same code as in the original, so that the IDs are the same. Can run again: it writes only if something changed.

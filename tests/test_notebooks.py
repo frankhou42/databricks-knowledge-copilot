@@ -49,6 +49,14 @@ def notebook(env, name, *settings, fails=False):
     return r.stdout.split("\nEXIT ")[1].strip()
 
 
+def test_every_notebook_asks_for_python_3_12():
+    """Without this, a job gets environment 2 with Python 3.11, where pip never finishes."""
+    for f in (ROOT / "notebooks").glob("0*.py"):
+        head = f.read_text().split("# COMMAND")[0].splitlines()
+        assert head[1:5] == [
+            "# /// script", "# [tool.databricks.environment]", '# environment_version = "5"', "# ///"], f  # fmt: skip
+
+
 def test_00_reports_every_check(env):
     report = json.loads(notebook(env, "00_check"))
     assert report["schema"] == "ok" and report["embedding length"] == 1024

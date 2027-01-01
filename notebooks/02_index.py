@@ -1,4 +1,11 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "5"
+# ///
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC # The AI Search index
 # MAGIC Creates the endpoint and the index if they are missing, and brings the index up to date. Can run again.
