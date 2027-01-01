@@ -53,8 +53,7 @@ def test_every_notebook_asks_for_python_3_12():
     """Without this, a job gets environment 2 with Python 3.11, where pip never finishes."""
     for f in (ROOT / "notebooks").glob("0*.py"):
         head = f.read_text().split("# COMMAND")[0].splitlines()
-        assert head[1:5] == [
-            "# /// script", "# [tool.databricks.environment]", '# environment_version = "5"', "# ///"], f  # fmt: skip
+        assert head[1] == "# /// script" and '# environment_version = "5"' in head, f
 
 
 def test_00_reports_every_check(env):

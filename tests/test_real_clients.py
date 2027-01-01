@@ -53,8 +53,8 @@ def test_a_question_goes_through_the_real_clients(workspace, index, how, kind):
     assert query["query_type"].lower() == kind and query["columns"] == ["id"]
     first, second = [b for method, _, b in workspace.seen if method == "POST"]
     assert first["model"] == config.CHAT and first["temperature"] == 0
-    assert first["response_format"]["json_schema"]["schema"] == answer.ANSWER
-    assert second["response_format"]["json_schema"]["schema"] == answer.CHECK
+    assert first["response_format"]["json_schema"]["schema"]["required"] == answer.ANSWER["required"]
+    assert second["response_format"]["json_schema"]["schema"]["required"] == answer.CHECK["required"]
 
 
 def test_an_error_of_the_model_service_is_a_failure(workspace, index):

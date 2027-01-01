@@ -148,13 +148,17 @@ def test_the_model_gets_the_prompts_and_the_schema():
     assert api.request["model"] == "m" and api.request["temperature"] == 0
     assert api.request["max_tokens"] == 50
     assert [m["content"] for m in api.request["messages"]] == ["sys", "user"]
-    assert api.request["response_format"]["json_schema"]["schema"] == answer.ANSWER
+    sent = api.request["response_format"]["json_schema"]["schema"]
+    text = {"type": "string"}
+    fields = [("source", {"type": "integer"}), ("quote", text), ("answer", text)]
+    assert list(sent["properties"].items()) == fields  # the order matters
+    assert sent["required"] == answer.ANSWER["required"]
     assert model.calls == [{"output": '{"source": 1}', "tokens_in": 7, "tokens_out": 3}]
 
 
 def test_text_in_blocks_is_read_without_the_reasoning():
     blocks = [{"type": "reasoning", "text": "hm"}, {"type": "text", "text": '{"a": 1}'}]
-    assert DatabricksModel("m", FakeApi(blocks)).ask("", "", {}) == {"a": 1}
+    assert DatabricksModel("m", FakeApi(blocks)).ask("", "", answer.ANSWER) == {"a": 1}
 
 
 @pytest.mark.parametrize("content", ["", '{"source": 1', "Sure! Here it is", "[1]", '"text"', None, []])

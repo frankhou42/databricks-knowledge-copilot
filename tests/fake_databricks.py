@@ -161,6 +161,9 @@ class Handler(BaseHTTPRequestHandler):
         if "break" in question:
             self.answer({"error_code": "BAD_REQUEST", "message": "broken on purpose"}, 400)
             return
+        if "maxLength" in raw.decode():
+            self.answer({"error": "Invalid JSON schema - string types do not support maxLength"}, 400)
+            return
         check = "answers" in body["response_format"]["json_schema"]["schema"]["properties"]
         out = {"wanted": "", "given": "", "answers": True} if check else reply(question)
         self.answer({

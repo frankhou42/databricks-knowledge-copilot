@@ -27,6 +27,13 @@ def text_of(content) -> str:
     return content
 
 
+def allowed(schema: dict) -> dict:
+    """Databricks refuses a schema with maxLength. The limit on tokens still applies."""
+    fields = {name: {k: v for k, v in field.items() if k != "maxLength"}
+              for name, field in schema["properties"].items()}  # fmt: skip
+    return {**schema, "properties": fields}
+
+
 class DatabricksModel:
     def __init__(self, name: str = config.CHAT, api=None):
         self.name, self.calls = name, []
@@ -42,7 +49,7 @@ class DatabricksModel:
                     messages=[{"role": "system", "content": system},
                               {"role": "user", "content": user}],
                     response_format={"type": "json_schema",
-                                     "json_schema": {"name": "out", "schema": schema}},
+                                     "json_schema": {"name": "out", "schema": allowed(schema)}},
                 )  # fmt: skip
             except Exception as e:
                 raise ModelError(f"the model didn't answer ({type(e).__name__})") from e

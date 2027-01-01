@@ -66,7 +66,7 @@ check("models", models)
 # Which chat models give JSON for the schema of the answer prompt? Gemma first, then Llama.
 listed = [e.name for e in endpoints]
 wanted = dict.fromkeys([config.CHAT, "databricks-gemma-3-12b", "databricks-meta-llama-3-3-70b-instruct",
-                        "databricks-meta-llama-3-1-8b-instruct", "databricks-gpt-oss-20b"])  # fmt: skip
+                        "databricks-gpt-oss-20b"])  # fmt: skip
 for name in [w for w in wanted if w in listed]:
 
     def chat(name=name):
