@@ -69,6 +69,14 @@ The rule looks at the own-words questions on which a mode and BM25 differ, and n
 
 Everything is in `results/`: the [held-out table](results/table.md), the [own-words table](results/own_words/table.md), every question on which the modes differ ([held-out](results/differences.md), [own words](results/own_words/differences.md)) and the raw answers. `make table` builds the tables again from the raw answers.
 
+One question in MLflow (W27, merged search), with the search and both model calls:
+
+![A trace in MLflow with the spans ask, retrieve, model and model, the question, the answer, the five passages and the quote](docs/trace.png)
+
+The final runs in MLflow. `right/mean` counts right answers and right refusals together:
+
+![A table of evaluation runs in MLflow with groundedness, quote in passage and right for each mode](docs/runs.png)
+
 **A local test came first**, with other embeddings on a laptop: BM25 found 9 of 36 own-words passages, vector 16 and merged 19 ([details](eval/README.md#a-second-set-in-peoples-own-words)). It showed that the held-out questions alone would have hidden the difference.
 
 ## Run it without Databricks
