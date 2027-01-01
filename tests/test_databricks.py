@@ -549,10 +549,10 @@ def test_the_own_words_questions_fit_the_documents():
             assert not index.never_mentioned(q["question"]), q["id"]
 
 
-def test_the_readme_has_the_counts_of_the_local_search():
+def test_the_questions_page_has_the_counts_of_the_local_search():
     rows = table.load(local_search.FILE)
     assert len(rows) == 2 * 36 * 3
-    assert local_search.counts(rows) in (ROOT / "README.md").read_text()
+    assert local_search.counts(rows).strip() in (ROOT / "eval/README.md").read_text()
 
 
 def test_labels_are_saved_without_showing_the_grade(tmp_path, monkeypatch, capsys):
@@ -572,3 +572,14 @@ def test_labels_are_saved_without_showing_the_grade(tmp_path, monkeypatch, capsy
     assert [tuple(x.values()) for x in saved] == [
         ("H1", "bm25", True, ""), ("H2", "bm25", False, "other chip")]  # fmt: skip
     assert "THE GRADE" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("folder", ["results", "results/own_words"])
+def test_the_result_tables_come_from_the_raw_answers(folder):
+    rows = table.load(ROOT / folder / "raw.jsonl")
+    assert len(rows) == 48 * 4
+    assert (
+        table.build(ROOT / folder, ROOT / "eval/hand_labels.jsonl")
+        == (ROOT / folder / "table.md").read_text()
+    )
+    assert table.differences(rows) == (ROOT / folder / "differences.md").read_text()

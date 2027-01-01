@@ -84,7 +84,7 @@ The final runs in MLflow. `right/mean` counts right answers and right refusals t
 You need [uv](https://docs.astral.sh/uv/) and Node 22. The browser tests use your installed Chrome.
 
 ```sh
-make test   # 129 Python tests; no model, no workspace
+make test   # 131 Python tests; no model, no workspace
 make e2e    # 8 browser tests
 make demo   # the original with local models; needs Ollama
 ```

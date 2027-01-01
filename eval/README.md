@@ -50,10 +50,10 @@ The 48 held-out questions can't show whether another search is better:
 
 **What is already known about both sets.** After that commit, [`scripts/local_search.py`](../scripts/local_search.py) searched once for each question, with BM25 and with local embeddings, to see whether the questions leave room for a difference. They do ([the rows](local_search.jsonl)):
 
-| Right passage in the top 5, of 36 | BM25 | Vector | Both merged | Only merged / only BM25 | p |
+| Questions | BM25 | Vector | Both merged | Only merged / only BM25 | p |
 |---|---:|---:|---:|---:|---:|
-| Held-out | 33 | 30 | 33 | 1 / 1 | 1.000 |
-| Own words | 9 | 16 | 19 | 11 / 1 | 0.006 |
+| Held-out | 33 of 36 | 30 of 36 | 33 of 36 | 1 / 1 | 1.000 |
+| Own words | 9 of 36 | 16 of 36 | 19 of 36 | 11 / 1 | 0.006 |
 
 These embeddings are `nomic-embed-text`, on a laptop. If any passage of the right page counts, the own-words numbers are 18, 21 and 24. Nothing was changed because of it. No answer was written, and the search of Databricks hadn't seen the questions.
 
