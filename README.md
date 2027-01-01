@@ -123,6 +123,10 @@ make deploy-branch && git push origin deploy
 uv run python scripts/workspace.py deploy
 ```
 
+![The app in Databricks: an answer with its quote and source and a saved vote, and below it a question that it refuses](docs/app.png)
+
+The app in the workspace on January 1, 2027. The coding agent asked these two questions and gave the vote, to check that an answer, a refusal and a vote work. Both questions and the vote are on their traces in MLflow. People need a login for the workspace to open the app. Databricks stopped it by itself within a few hours; running `deploy` again starts it.
+
 ## Limits
 
 - **Each question set leans one way.** The 48 held-out questions mostly use the words of the documents, which suits BM25. The 48 [own-words questions](eval/README.md#a-second-set-in-peoples-own-words) avoid them, which suits a search by meaning. So they are reported apart.
