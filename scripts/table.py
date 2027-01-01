@@ -62,7 +62,8 @@ def against_bm25(rows: list[dict], hows: list[str]) -> str:
         for good in (lambda r: r["found"], lambda r: r["kind"].startswith("right")):
             pairs = [(good(q[how]), good(q["bm25"])) for q in questions]
             wins, losses = pairs.count((True, False)), pairs.count((False, True))
-            cells += [f"{wins} / {losses}", f"{sign_test(wins, losses):.3f}"]
+            p = sign_test(wins, losses)
+            cells += [f"{wins} / {losses}", "<0.001" if p < 0.001 else f"{p:.3f}"]
         out.append(f"| {NAMES[how]} | " + " | ".join(cells) + " |")
     first = {h: sum(r["place"] == 1 for r in rows if r["how"] == h) for h in hows}
     of = sum(r["source"] is not None for r in rows) // len(hows)

@@ -1,0 +1,21 @@
+{
+  "split": "own_words",
+  "questions": 48,
+  "passages": 1535,
+  "modes": [
+    "bm25",
+    "vector",
+    "rrf",
+    "native"
+  ],
+  "commit": "49e47ac0f9c9ac3b68f299520dc7aca9663c1f90",
+  "uncommitted_changes": false,
+  "chat_model": "databricks-gemma-3-12b",
+  "embedding_model": "databricks-gte-large-en",
+  "index_name": "workspace.copilot.passages_index",
+  "mlflow": "3.19.0",
+  "ai_search": "0.85",
+  "started": "2027-01-01T08:34:23+00:00",
+  "continued": [],
+  "finished": "2027-01-01T09:16:15+00:00"
+}
