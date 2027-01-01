@@ -31,7 +31,7 @@ First find the sentence that answers the question, then answer from that sentenc
 - source: the number of the passage that holds the sentence
 - quote: the sentence or line, copied exactly from the passage
 - answer: a direct answer to the question in one sentence, with the exact names and numbers of
-  the quote
+  the quote. Don't mention passage or source numbers in the answer.
 
 If no passage answers the question: source is 0, quote and answer are empty. Never answer from
 your own knowledge. Answer with JSON."""
