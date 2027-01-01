@@ -28,7 +28,7 @@ def text_of(content) -> str:
 
 
 def allowed(schema: dict) -> dict:
-    """Databricks refuses a schema with maxLength. The limit on tokens still applies."""
+    """Databricks refuses a schema with maxLength. Only the limit on tokens is left."""
     fields = {name: {k: v for k, v in field.items() if k != "maxLength"}
               for name, field in schema["properties"].items()}  # fmt: skip
     return {**schema, "properties": fields}
@@ -39,7 +39,7 @@ class DatabricksModel:
         self.name, self.calls = name, []
         self.api = api or client()
 
-    def ask(self, system: str, user: str, schema: dict, limit: int = 400) -> dict:
+    def ask(self, system: str, user: str, schema: dict, limit: int = 800) -> dict:
         with mlflow.start_span("model", span_type=SpanType.CHAT_MODEL) as span:
             span.set_inputs({"system": system, "user": user})
             span.set_attributes({"model": self.name, "limit": limit})

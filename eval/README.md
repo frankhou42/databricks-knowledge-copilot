@@ -56,4 +56,12 @@ Fixed before the first run in the workspace. A mode beats BM25 if it finds the r
 
 ### Choices made on the development questions
 
-Not made yet: the workspace isn't set up.
+Made on January 1, 2027, before the first held-out or own-words question was asked in the workspace.
+
+- **Chat model: `databricks-gemma-3-12b`**, the first candidate. It gives valid JSON for the schema, so the second candidate (Llama 3.3 70B) wasn't compared.
+- **`maxLength` is left out of the schemas.** Databricks refuses it.
+- **One line was added to the answer prompt:** "Don't mention passage or source numbers in the answer." In the first run, 48 answers named a number that readers never see. In the second run, none did, and no right answer was lost. The owner of the repository approved this change.
+- **More room for the output: 800 tokens** instead of 400 and 200. In the second run, one check copied a whole passage and was cut off.
+- **Not changed:** the prompt of the second check. In the first run it accepted a wrong answer (D16, "Vdd volts"). One question is too little to change it.
+- All four modes stay in the final runs. The second development run had 18 (BM25 and vector), 19 (merged) and 19 (native) of 20 questions right overall, which doesn't separate them.
+- The app uses BM25 until the final runs are in.

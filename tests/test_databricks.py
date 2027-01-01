@@ -172,6 +172,21 @@ def test_a_model_error_is_a_failure(index):
     assert (r.outcome, r.reason) == ("failed", "the model didn't answer (ConnectionError)")
 
 
+def test_both_calls_have_room_for_a_whole_passage(index):
+    """In a development run, 200 tokens cut off a check that had copied the passage."""
+    limits = []
+
+    class Two(FakeApi):
+        def create(self, **request):
+            limits.append(request["max_tokens"])
+            check = "answers" in request["response_format"]["json_schema"]["schema"]["properties"]
+            self.content = json.dumps({"answers": True} if check else reply())
+            return super().create(**request)
+
+    assert answer.ask(index, DatabricksModel("m", Two()), Q, "bm25").outcome == "answered"
+    assert limits == [800, 800]
+
+
 # --- the trace ----------------------------------------------------------------------
 
 

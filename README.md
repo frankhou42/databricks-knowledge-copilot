@@ -51,7 +51,7 @@ This says something about the questions, not about Databricks, which uses other 
 You need [uv](https://docs.astral.sh/uv/) and Node 22. The browser tests use your installed Chrome.
 
 ```sh
-make test   # 128 Python tests; no model, no workspace
+make test   # 129 Python tests; no model, no workspace
 make e2e    # 8 browser tests
 make demo   # the original with local models; needs Ollama
 ```

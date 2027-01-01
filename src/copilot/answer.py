@@ -41,6 +41,8 @@ CHECK = {
     "properties": {"wanted": SHORT, "given": SHORT, "answers": {"type": "boolean"}},
     "required": ["wanted", "given", "answers"],
 }
+# Databricks enforces no maxLength, and the model may copy a whole passage into "given".
+CHECK_LIMIT = 800
 CHECK_SYSTEM = """You check answers strictly. You get a question, a passage from a document, and an
 answer that somebody wrote from it.
 - wanted: what a complete answer must contain, in a few words. Name the kind of thing, such as a
@@ -191,7 +193,7 @@ def read(index: Index, model, question: str, found: list[str]) -> Result:
     if cited is None:
         return unknown("the quote is not in the passages")
     verdict = model.ask(CHECK_SYSTEM, f"Question: {question}\n\nPassage: {cited.title}\n"
-                        f"{cited.text}\n\nAnswer: {answer}", CHECK, 200)  # fmt: skip
+                        f"{cited.text}\n\nAnswer: {answer}", CHECK, CHECK_LIMIT)  # fmt: skip
     if verdict.get("answers") is not True:
         return unknown("the check found that the passage doesn't answer the question")
     return Result("answered", answer.strip(), found, cited.id, quote.strip())
