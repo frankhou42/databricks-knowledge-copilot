@@ -5,8 +5,8 @@ env:
     valueFrom: "model"
   - name: COPILOT_INDEX
     valueFrom: "index"
-  - name: COPILOT_HOW # the baseline, until the measurement shows that another mode is better
-    value: "bm25"
+  - name: COPILOT_HOW # BM25 and vector, merged: it found the most in the measurement, see README.md
+    value: "rrf"
   - name: MLFLOW_TRACKING_URI
     value: "databricks"
   - name: MLFLOW_EXPERIMENT_ID
